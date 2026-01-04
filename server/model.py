@@ -1,7 +1,7 @@
 import enum
-from uuid import uuid4
+from datetime import datetime
 from database import Base
-from sqlalchemy import Column, Float, Integer, String, Text, Enum as SqlEnum
+from sqlalchemy import Column, Float, Integer, String, Text, Enum as SqlEnum, DateTime, ForeignKey
 
 
 # Users Table
@@ -15,6 +15,7 @@ class Users(Base):
     last_name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
     role = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 # Pricing Type Enum
@@ -35,12 +36,13 @@ class ReviewStatus(enum.Enum):
 class AITool(Base):
     __tablename__ = "ai_tools"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid4()))  # Use String for UUID compatibility
-    tool_name = Column(String(150), nullable=False, index=True)
-    use_case = Column(Text)
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(150), nullable=False, index=True)
+    description = Column(Text)
     category = Column(String(100), index=True)
-    pricing_type = Column(SqlEnum(PricingType), nullable=False)
+    url = Column(String(500), nullable=False)
     avg_rating = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 # Review Table
@@ -48,8 +50,9 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id = Column(Integer, primary_key=True, index=True)
-    tool_id = Column(String, nullable=False)  # Use String for UUID compatibility
-    user_id = Column(Integer, nullable=False)
-    user_rating = Column(Integer, nullable=False)
+    tool_id = Column(Integer, ForeignKey("ai_tools.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    rating = Column(Integer, nullable=False)
     comment = Column(Text)
-    approval_status = Column(SqlEnum(ReviewStatus), default=ReviewStatus.PENDING)
+    status = Column(String, default="pending")
+    created_at = Column(DateTime, default=datetime.utcnow)

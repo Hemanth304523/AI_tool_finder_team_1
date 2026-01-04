@@ -11,8 +11,8 @@ from schemas import CreateUserRequest, Token, AIToolSchema, AIToolResponseSchema
 
 
 router = APIRouter(
-    prefix='/admin',
-    tags=['admin']
+    prefix='/tools',
+    tags=['tools']
 )
 
 
@@ -29,133 +29,131 @@ db_dependency = Annotated[Session, Depends(get_db)]
 user_dependency = Annotated[dict, Depends(get_current_user)]
 
 
-@router.post("/add_tool", status_code=status.HTTP_201_CREATED)
+@router.get("", response_model=List[dict], status_code=status.HTTP_200_OK)
+async def get_all_tools(db: db_dependency):
+    """Get all AI tools"""
+    tools = db.query(AITool).all()
+    return [
+        {
+            "id": tool.id,
+            "name": tool.name,
+            "description": tool.description,
+            "category": tool.category,
+            "url": tool.url
+        }
+        for tool in tools
+    ]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
 async def add_tool(
     current_user: user_dependency,
     db: db_dependency,
     tool: AIToolSchema
 ):
+    """Add a new AI tool (admin only)"""
     if current_user['role'].lower() != 'admin':
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
-    db_tool = AITool(**tool.model_dump())  
+    db_tool = AITool(
+        name=tool.name,
+        description=tool.description,
+        category=tool.category,
+        url=tool.url
+    )
     db.add(db_tool)
     db.commit()
     db.refresh(db_tool)
-    return db_tool
+    return {
+        "id": db_tool.id,
+        "name": db_tool.name,
+        "description": db_tool.description,
+        "category": db_tool.category,
+        "url": db_tool.url
+    }
 
 
-@router.put("/Update_tool/{tool_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.get("/{tool_id}", status_code=status.HTTP_200_OK)
+async def get_tool(
+    tool_id: int = Path(..., description="The ID of the tool"),
+    db: db_dependency = ...
+):
+    """Get a specific tool by ID"""
+    db_tool = db.query(AITool).filter(AITool.id == tool_id).first()
+    if not db_tool:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tool not found")
+    
+    return {
+        "id": db_tool.id,
+        "name": db_tool.name,
+        "description": db_tool.description,
+        "category": db_tool.category,
+        "url": db_tool.url
+    }
+
+
+@router.put("/{tool_id}", status_code=status.HTTP_200_OK)
 async def update_tool(
-    tool_id: str = Path(..., description="The ID of the tool to update"),
-    tool: AIToolSchema = ...,  # Use the Pydantic schema for validation
+    tool_id: int = Path(..., description="The ID of the tool to update"),
+    tool: AIToolSchema = ...,
     db: db_dependency = ...,
     current_user: user_dependency = ...
 ):
+    """Update a tool (admin only)"""
     if current_user['role'].lower() != 'admin':
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
-    db_tool = db.query(AITool).filter(AITool.id == str(tool_id)).first()
+    db_tool = db.query(AITool).filter(AITool.id == tool_id).first()
     if not db_tool:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tool not found")
 
-    for key, value in tool.dict(exclude_unset=True).items():
-        setattr(db_tool, key, value)
+    db_tool.name = tool.name
+    db_tool.description = tool.description
+    db_tool.category = tool.category
+    db_tool.url = tool.url
 
     db.commit()
     return {"message": "Tool updated successfully"}
 
 
-@router.delete("/delete_tool/{tool_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{tool_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tool(
-    tool_id: str = Path(..., description="The ID of the tool to delete"),
+    tool_id: int = Path(..., description="The ID of the tool to delete"),
     db: db_dependency = ...,
     current_user: user_dependency = ...
 ):
-    if current_user['role'] != 'admin':
+    """Delete a tool (admin only)"""
+    if current_user['role'].lower() != 'admin':
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
-    db_tool = db.query(AITool).filter(AITool.id == str(tool_id)).first()
+    db_tool = db.query(AITool).filter(AITool.id == tool_id).first()
     if not db_tool:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tool not found")
 
     db.delete(db_tool)
     db.commit()
-    return
+    return None
 
 
- 
-# ✨ ADVANCED FILTERING ENDPOINT
-@router.get("/tools/search", response_model=List[dict], status_code=status.HTTP_200_OK)
+@router.get("/search", response_model=List[dict], status_code=status.HTTP_200_OK)
 async def search_tools(
-    category: Optional[str] = Query(None, description="Filter by category (partial match)"),
-    pricing_type: Optional[str] = Query(None, description="Filter by pricing type", enum=["FREE", "PAID", "SUBSCRIPTION"]),
-    min_rating: Optional[float] = Query(None, ge=0, le=5, description="Filter by minimum rating (0-5)", enum=[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]),
-    user: user_dependency = ...,
+    category: Optional[str] = Query(None, description="Filter by category"),
     db: db_dependency = ...
 ):
-    """Advanced search with multiple filters. Accessible to both admin and user.
-   
-    Query Parameters:
-    - category: Optional category name (case-insensitive, partial match)
-    - pricing_type: Optional pricing type dropdown (FREE, PAID, SUBSCRIPTION)
-    - min_rating: Optional minimum rating dropdown (0-5 in 0.5 increments)
-   
-    Examples:
-    - /tools/search (all tools)
-    - /tools/search?category=AI
-    - /tools/search?pricing_type=FREE
-    - /tools/search?min_rating=4
-    - /tools/search?category=AI&pricing_type=FREE&min_rating=4
-    """
-   
+    """Search tools by category"""
     query = db.query(AITool)
-   
-    # Apply category filter
+    
     if category:
         query = query.filter(AITool.category.ilike(f"%{category}%"))
-   
-    # Apply pricing type filter
-    if pricing_type:
-        try:
-            pricing_enum = PricingType[pricing_type.upper()]
-            query = query.filter(AITool.pricing_type == pricing_enum)
-        except KeyError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid pricing type. Must be one of: {', '.join([p.name for p in PricingType])}"
-            )
-   
-    # Apply rating filter
-    if min_rating is not None:
-        query = query.filter(AITool.avg_rating >= min_rating)
-   
+    
     tools = query.all()
-   
-    if not tools:
-        filters_applied = []
-        if category:
-            filters_applied.append(f"category='{category}'")
-        if pricing_type:
-            filters_applied.append(f"pricing_type='{pricing_type}'")
-        if min_rating is not None:
-            filters_applied.append(f"min_rating={min_rating}")
-       
-        filters_text = ", ".join(filters_applied) if filters_applied else "no filters"
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No tools found with {filters_text}"
-        )
-   
     return [
         {
-            'id': str(t.id),
-            'tool_name': t.tool_name,
-            'use_case': t.use_case,
-            'category': t.category,
-            'pricing_type': t.pricing_type.value,
-            'avg_rating': t.avg_rating
+            "id": tool.id,
+            "name": tool.name,
+            "description": tool.description,
+            "category": tool.category,
+            "url": tool.url
         }
-        for t in tools
+        for tool in tools
     ]
- 
