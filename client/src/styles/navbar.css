@@ -3,7 +3,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 18px 60px;
-  background: linear-gradient(90deg, #1f2937 0%, #374151 100%);
+  background: linear-gradient(90deg, #100f0f 0%, #010204 100%);
   box-shadow: 0 2px 10px rgba(0,0,0,0.1);
   position: sticky;
   top: 0;
@@ -11,14 +11,16 @@
 }
 
 .nav-logo {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
-  color: #fff;
+  color: #010101;
 }
 
 .nav-logo a {
-  color: #fff;
+  color: #fff9f9;
   text-decoration: none;
+  font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+
 }
 
 .nav-actions {
@@ -38,20 +40,22 @@
 
 .nav-btn.login {
   color: #e5e7eb;
-  border: 1px solid #667eea;
+  font-size: large;
+  border: 2px solid #ffffff;
 }
 
 .nav-btn.login:hover {
-  background: rgba(102, 126, 234, 0.1);
+  background: rgba(55, 55, 239, 0.1);
 }
 
 .nav-btn.signup {
-  background: #667eea;
-  color: white;
+  font-size: large;
+  color: rgb(238, 233, 233);
+  border: 2px solid #ffffff;
 }
 
 .nav-btn.signup:hover {
-  background: #5568d3;
+  background: #020202;
   transform: translateY(-2px);
 }
 

@@ -2,6 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import '../styles/home.css';
+import '../assets/Backgroundimg.jpg';
+
 
 const Home = () => {
   const navigate = useNavigate();

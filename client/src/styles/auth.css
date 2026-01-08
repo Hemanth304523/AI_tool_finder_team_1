@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
 
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #e2e2e7 0%, #000000 100%);
 }
 
 .login-card {
@@ -94,7 +94,7 @@
   width: 100%;
   padding: 12px;
 
-  background: #667eea;
+  background: #090909;
   color: white;
 
   border: none;
